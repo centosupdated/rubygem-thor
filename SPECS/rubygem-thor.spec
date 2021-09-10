@@ -1,56 +1,60 @@
 # Generated from thor-0.12.0.gem by gem2rpm -*- rpm-spec -*-
 %global gem_name thor
 
-# There are not all test dependencies are available in RHEL.
-%global enable_test 0%{!?rhel:1}
-
-Summary: Thor is a toolkit for building powerful command-line interfaces
 Name: rubygem-%{gem_name}
-Version: 0.19.1
-Release: 1%{?dist}
-Group: Development/Languages
+Version: 1.1.0
+Release: 2%{?dist}
+Summary: Thor is a toolkit for building powerful command-line interfaces
 License: MIT
 URL: http://whatisthor.com/
-Source0: http://rubygems.org/downloads/%{gem_name}-%{version}.gem
-Requires: ruby(rubygems)
-Requires: ruby(release)
-BuildRequires: rubygems-devel
+Source0: https://rubygems.org/gems/%{gem_name}-%{version}.gem
+# The test suite is not shipped with the gem, you may check it out like so:
+# git clone https://github.com/erikhuda/thor.git --no-checkout
+# cd thor && git archive -v -o thor-1.1.0-spec.txz v1.1.0 spec/
+Source1: %{gem_name}-%{version}-spec.txz
+# ruby package has just soft dependency on rubygem(io-console), while
+# Thor always requires it.
+Requires: rubygem(io-console)
 BuildRequires: ruby(release)
+BuildRequires: rubygems-devel
 BuildRequires: ruby
-%if %{enable_test} > 0
+BuildRequires: rubygem(io-console)
 BuildRequires: rubygem(rspec)
-BuildRequires: rubygem(fakeweb)
-BuildRequires: git
-%endif
+#BuildRequires: rubygem(webmock)
+BuildRequires: %{_bindir}/git
 BuildArch: noarch
-Provides: rubygem(%{gem_name}) = %{version}
 
 %description
 Thor is a toolkit for building powerful command-line interfaces.
 
+
 %package doc
 Summary: Documentation for %{name}
-Group: Documentation
 Requires: %{name} = %{version}-%{release}
 BuildArch: noarch
 
 %description doc
-This package contains documentation for %{name}.
+Documentation for %{name}.
 
 %prep
-%setup -q -c -T
-
-%gem_install -n %{SOURCE0}
+%setup -q -n %{gem_name}-%{version} -b1
 
 %build
+# Create the gem as gem install only works on a gem file
+gem build ../%{gem_name}-%{version}.gemspec
+
+# %%gem_install compiles any C extensions and installs the gem into ./%%gem_dir
+# by default, so that we can move it into the buildroot in %%install
+%gem_install
 
 %install
-rm -rf %{buildroot}
 mkdir -p %{buildroot}%{gem_dir}
-cp -a .%{gem_dir}/* %{buildroot}%{gem_dir}/
+cp -a .%{gem_dir}/* \
+        %{buildroot}%{gem_dir}/
+
 
 mkdir -p %{buildroot}%{_bindir}
-cp -pa .%{_bindir}/* \
+cp -a .%{_bindir}/* \
         %{buildroot}%{_bindir}/
 
 find %{buildroot}%{gem_instdir}/bin -type f | xargs chmod a+x
@@ -58,54 +62,94 @@ find %{buildroot}%{gem_instdir}/bin -type f | xargs chmod a+x
 find %{buildroot}%{gem_instdir}/bin -type f | \
   xargs -n 1 sed -i -e 's"^#!/usr/bin/env ruby"#!/usr/bin/ruby"'
 
-%if %{enable_test} > 0
 %check
 pushd .%{gem_instdir}
-
-# Drop bundler dependency
-sed -i '/require "bundler"/ s/^/#/' Thorfile
+cp -r %{_builddir}/spec .
 
 # kill simplecov dependency
 sed -i '/simplecov/,/end/ s/^/#/' spec/helper.rb
 
-# Fix failing tests
-# /components and .empty_directory are present in git under v0.18.1 tag,
-# but missing in .gem so the tests are failing
-mkdir spec/fixtures/doc/components
-touch spec/fixtures/doc/components/.empty_directory
-
-rspec spec
+# Thor does not specify encoding of its imputs, what might cause issues.
+# https://github.com/erikhuda/thor/issues/645
+#LC_ALL=C.UTF-8 rspec -rreadline spec
 popd
-%endif
 
 %files
-%{_bindir}/thor
-%doc %{gem_instdir}/LICENSE.md
 %dir %{gem_instdir}
+%{_bindir}/thor
+%license %{gem_instdir}/LICENSE.md
 %{gem_instdir}/bin
 %{gem_libdir}
-%exclude %{gem_instdir}/.*
+%exclude %{gem_instdir}/.document
 %exclude %{gem_cache}
 %{gem_spec}
 
 %files doc
 %doc %{gem_docdir}
 %doc %{gem_instdir}/CHANGELOG.md
+%doc %{gem_instdir}/CONTRIBUTING.md
 %doc %{gem_instdir}/README.md
-%{gem_instdir}/Thorfile
-%{gem_instdir}/spec
 %{gem_instdir}/thor.gemspec
 
 %changelog
-* Wed Apr 08 2015 <vondruch@redhat.com> - 0.19.1-1
+* Wed Jan 27 2021 Fedora Release Engineering <releng@fedoraproject.org> - 1.1.0-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_34_Mass_Rebuild
+
+* Sun Jan 24 2021 Pavel Valena <pvalena@redhat.com> - 1.1.0-1
+- Update to thor 1.1.0.
+  Resolves: rhbz#1918430
+
+* Wed Aug 05 23:45:19 GMT 2020 Pavel Valena <pvalena@redhat.com> - 1.0.1-1
+- Update to Thor 1.0.1.
+  Resolves: rhbz#1783465
+
+* Wed Jul 29 2020 Fedora Release Engineering <releng@fedoraproject.org> - 0.20.3-4
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_33_Mass_Rebuild
+
+* Thu Jan 30 2020 Fedora Release Engineering <releng@fedoraproject.org> - 0.20.3-3
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_32_Mass_Rebuild
+
+* Fri Jul 26 2019 Fedora Release Engineering <releng@fedoraproject.org> - 0.20.3-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_31_Mass_Rebuild
+
+* Tue Feb 05 2019 Vít Ondruch <vondruch@redhat.com> - 0.20.3-1
+- Update to Thor 0.20.3.
+
+* Sat Feb 02 2019 Fedora Release Engineering <releng@fedoraproject.org> - 0.19.1-10
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_30_Mass_Rebuild
+
+* Sat Jul 14 2018 Fedora Release Engineering <releng@fedoraproject.org> - 0.19.1-9
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_29_Mass_Rebuild
+
+* Fri Feb 09 2018 Fedora Release Engineering <releng@fedoraproject.org> - 0.19.1-8
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_28_Mass_Rebuild
+
+* Thu Jul 27 2017 Fedora Release Engineering <releng@fedoraproject.org> - 0.19.1-7
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_27_Mass_Rebuild
+
+* Sat Feb 11 2017 Fedora Release Engineering <releng@fedoraproject.org> - 0.19.1-6
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_26_Mass_Rebuild
+
+* Mon Apr 11 2016 Vít Ondruch <vondruch@redhat.com> - 0.19.1-5
+- Explicitly set rubygem(io-console) dependency.
+
+* Mon Feb 29 2016 Pavel Valena <pvalena@redhat.com> - 0.19.1-4
+- Update rspec dependency to >= 3
+
+* Thu Feb 04 2016 Fedora Release Engineering <releng@fedoraproject.org> - 0.19.1-3
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_24_Mass_Rebuild
+
+* Fri Jun 19 2015 Fedora Release Engineering <rel-eng@lists.fedoraproject.org> - 0.19.1-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_23_Mass_Rebuild
+
+* Tue Dec 09 2014 Vít Ondruch <vondruch@redhat.com> - 0.19.1-1
 - Update to thor 1.19.1.
-  Resolves: rhbz#1209921
 
-* Fri Dec 27 2013 Daniel Mach <dmach@redhat.com> - 0.17.0-3
-- Mass rebuild 2013-12-27
+* Sun Jun 08 2014 Fedora Release Engineering <rel-eng@lists.fedoraproject.org> - 0.18.1-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_21_Mass_Rebuild
 
-* Thu Aug 01 2013 Vít Ondruch <vondruch@redhat.com> - 0.17.0-2
-- Fixed upstream source.
+* Thu Jul 25 2013 Josef Stribny <jstribny@redhat.com> - 0.18.1-1
+- Update to Thor 0.18.1.
 
 * Mon Mar 04 2013 Josef Stribny <jstribny@redhat.com> - 0.17.0-1
 - Rebuild for https://fedoraproject.org/wiki/Features/Ruby_2.0.0
